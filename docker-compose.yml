@@ -1,0 +1,51 @@
+version: "3.8"
+
+services:
+  backend1:
+    build: .
+    container_name: backend1
+    command: python -u backend1.py
+    ports:
+      - "9001:9001"
+    volumes:
+      - ./:/app
+    networks:
+      - weaprous-net
+
+  backend2:
+    build: .
+    container_name: backend2
+    command: python -u backend2.py
+    ports:
+      - "9002:9002"
+    volumes:
+      - ./:/app
+    networks:
+      - weaprous-net
+
+  app:
+    build: .
+    container_name: app
+    command: python -u start_sampleapp.py
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./:/app
+    networks:
+      - weaprous-net
+
+  proxy:
+    build: .
+    container_name: proxy
+    command: python -u start_proxy.py
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./:/app
+    networks:
+      - weaprous-net
+#  python-u track.py
+#  python-u peer_client_web.py
+networks:
+  weaprous-net:
+    driver: bridge

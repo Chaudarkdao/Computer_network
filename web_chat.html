@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>P2P Web Chat Client</title>
+    <meta charset="utf-8" />
+    <style>
+        body { font-family: Arial, sans-serif; margin: 0; display: flex; height: 100vh; }
+        #sidebar { width: 250px; border-right: 1px solid #ccc; padding: 10px; background: #f4f4f4; box-sizing: border-box; }
+        #chat-window { flex-grow: 1; display: flex; flex-direction: column; }
+        #messages { flex-grow: 1; padding: 15px; overflow-y: auto; border-bottom: 1px solid #ccc; }
+        #chat-form { display: flex; padding: 10px; }
+        #chat-input { flex-grow: 1; padding: 10px; border: 1px solid #ccc; border-radius: 5px; }
+        #send-button { padding: 10px 15px; margin-left: 10px; background: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer; }
+        #peer-list h3 { margin-top: 0; }
+        #peer-list div { padding: 5px; }
+        .msg { margin-bottom: 8px; }
+        .msg strong { color: #0056b3; }
+        .system { color: #888; font-style: italic; }
+    </style>
+</head>
+<body>
+    <div id="sidebar">
+        <div id="peer-list">
+            <h3>Peers (Refresh)</h3>
+            <button onclick="refreshPeers()">Refresh Peer List</button>
+            <div id="peers"></div>
+        </div>
+    </div>
+    <div id="chat-window">
+        <div id="messages">
+            <div class="system">Đang kết nối đến P2P bridge...</div>
+        </div>
+        <form id="chat-form">
+            <input type="text" id="chat-input" placeholder="Nhập tin nhắn (kênh 'general')..." autocomplete="off" />
+            <button id="send-button" type="submit">Gửi</button>
+        </form>
+    </div>
+
+    <script>
+        // SỬA LỖI PORT 8081: Lấy port WS động từ URL
+        function getWsPort() {
+            var match = /[?&]ws_port=(\d+)/.exec(window.location.search);
+            // Nếu không tìm thấy, dùng 8081 (nhưng code Python giờ đã luôn gửi)
+            return match ? match[1] : '8081'; 
+        }
+        
+        var wsPort = getWsPort();
+        var wsURL = 'ws://127.0.0.1:' + wsPort;
+        console.log('Connecting to WebSocket at: ' + wsURL);
+        
+        const ws = new WebSocket(wsURL); // Kết nối đến "cầu nối" WebSocket
+        const messagesDiv = document.getElementById('messages');
+        const chatForm = document.getElementById('chat-form');
+        const chatInput = document.getElementById('chat-input');
+        const peersDiv = document.getElementById('peers');
+
+        function logMessage(content, type = 'system') {
+            const msgDiv = document.createElement('div');
+            msgDiv.className = type;
+            msgDiv.innerHTML = content;
+            messagesDiv.appendChild(msgDiv);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        // 1. Khi kết nối WebSocket (cầu nối) thành công
+        ws.onopen = () => {
+            logMessage('Đã kết nối với P2P Bridge. Nhấn "Refresh Peer List" để thấy peer.');
+        };
+
+        // 2. Khi nhận được tin nhắn từ "cầu nối" (có thể là P2P hoặc hệ thống)
+        ws.onmessage = (event) => {
+            const data = JSON.parse(event.data);
+            
+            // Tin nhắn P2P từ peer khác
+            if (data.type === 'channel_message' && data.sender) {
+                logMessage(`<strong>[${data.channel} | ${data.sender}]</strong> ${data.content}`, 'msg');
+            }
+            // Tin nhắn cập nhật danh sách Peer
+            else if (data.type === 'peer_list') {
+                peersDiv.innerHTML = ''; // Xóa danh sách cũ
+                if (data.peers.length === 0) {
+                    peersDiv.innerHTML = 'Không thấy peer nào.';
+                }
+                data.peers.forEach(peer => {
+                    const peerDiv = document.createElement('div');
+                    peerDiv.textContent = `User: ${peer.username} (${peer.ip}:${peer.port})`;
+                    peersDiv.appendChild(peerDiv);
+                });
+            }
+            // Tin nhắn hệ thống khác
+            else if (data.message) {
+                 logMessage(`[SYSTEM] ${data.message}`);
+            }
+        };
+
+        ws.onclose = () => {
+            logMessage('Mất kết nối với P2P Bridge. Hãy F5 hoặc khởi động lại peer_client_web.py.', 'system');
+        };
+
+        // 3. Khi người dùng gửi tin nhắn
+        chatForm.onsubmit = (e) => {
+            e.preventDefault();
+            const messageText = chatInput.value;
+            if (messageText.trim() === '') return;
+
+            // Gửi tin nhắn đến "cầu nối"
+            ws.send(JSON.stringify({
+                type: 'chat',
+                channel: 'general', // Tạm thời hardcode
+                content: messageText
+            }));
+            
+            // Hiển thị tin nhắn của chính mình
+            logMessage(`<strong>[general | Me]</strong> ${messageText}`, 'msg');
+            chatInput.value = '';
+        };
+        
+        // 4. Khi nhấn nút "Refresh Peer List"
+        function refreshPeers() {
+            logMessage('Đang yêu cầu làm mới danh sách peer...', 'system');
+            // Gửi yêu cầu refresh đến "cầu nối"
+            ws.send(JSON.stringify({ type: 'refresh' }));
+        }
+    </script>
+</body>
+</html>

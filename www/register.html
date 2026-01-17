@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Register - Chat Tracker</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; }
+        .container { max-width: 400px; margin: 0 auto; }
+        input, button { width: 100%; padding: 10px; margin: 5px 0; box-sizing: border-box; }
+        button { background: #007cba; color: white; border: none; cursor: pointer; }
+        button:hover { background: #005a87; }
+        .back-link { margin-top: 20px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Register New Account</h1>
+        <form action="/register" method="post">
+            <input type="text" name="username" placeholder="Username" required>
+            <input type="password" name="password" placeholder="Password" required>
+            <button type="submit">Register</button>
+        </form>
+        
+        <div class="back-link">
+            <a href="/">Back to Home</a> | 
+            <a href="/login">Already have an account?</a>
+        </div>
+    </div>
+</body>
+</html>

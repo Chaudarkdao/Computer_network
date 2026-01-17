@@ -1,0 +1,29 @@
+{
+  "name": "Python 2.7 Network Assignment",
+  "image": "python:2.7-slim",
+  "forwardPorts": [8080, 9000, 8000],
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "visualstudioexptteam.vscodeintellicode",
+        "ms-vscode.vscode-json",
+        "redhat.vscode-yaml",
+        "formulahendry.terminal",
+        "ms-vscode.hexeditor",
+        "gruntfuggly.todo-tree",
+        "icrawl.discord-vscode"
+      ],
+      "settings": {
+        "python.pythonPath": "/usr/local/bin/python",
+        "python.linting.pylintEnabled": false,
+        "python.linting.enabled": false,
+        "files.autoSave": "onFocusChange",
+        "files.exclude": {
+          "**/__pycache__": true,
+          "**/*.pyc": true
+        }
+      }
+    }
+  }
+}

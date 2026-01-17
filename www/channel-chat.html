@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Channel Chat - P2P Chat System</title>
+    <meta charset="utf-8" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: #2c3e50;
+            color: white;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .username {
+            font-weight: bold;
+            color: #3498db;
+        }
+        
+        .logout-btn {
+            background: #e74c3c;
+            color: white;
+            padding: 8px 15px;
+            border-radius: 5px;
+            text-decoration: none;
+            transition: background 0.3s;
+        }
+        
+        .logout-btn:hover {
+            background: #c0392b;
+        }
+        
+        .main-content {
+            display: flex;
+            height: 70vh;
+        }
+        
+        .channels-sidebar {
+            width: 300px;
+            background: #34495e;
+            color: white;
+            padding: 20px;
+            overflow-y: auto;
+        }
+        
+        .channels-list h3 {
+            margin-bottom: 15px;
+            color: #ecf0f1;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 5px;
+        }
+        
+        .channel-item {
+            padding: 12px;
+            margin: 8px 0;
+            background: #2c3e50;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            border-left: 4px solid transparent;
+        }
+        
+        .channel-item:hover {
+            background: #3498db;
+            transform: translateX(5px);
+        }
+        
+        .channel-item.active {
+            background: #2980b9;
+            border-left-color: #e74c3c;
+        }
+        
+        .channel-name {
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        
+        .channel-meta {
+            font-size: 0.8em;
+            color: #bdc3c7;
+        }
+        
+        .chat-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .chat-header {
+            background: #ecf0f1;
+            padding: 15px 20px;
+            border-bottom: 1px solid #bdc3c7;
+        }
+        
+        .current-channel {
+            font-size: 1.2em;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+        
+        .members-count {
+            color: #7f8c8d;
+            font-size: 0.9em;
+        }
+        
+        .messages-container {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            background: #f8f9fa;
+        }
+        
+        .message {
+            margin: 15px 0;
+            padding: 12px 15px;
+            border-radius: 15px;
+            max-width: 70%;
+            position: relative;
+            animation: fadeIn 0.3s ease-in;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .message.own {
+            background: #3498db;
+            color: white;
+            margin-left: auto;
+            border-bottom-right-radius: 5px;
+        }
+        
+        .message.other {
+            background: white;
+            color: #2c3e50;
+            border: 1px solid #e0e0e0;
+            margin-right: auto;
+            border-bottom-left-radius: 5px;
+        }
+        
+        .message-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+            font-size: 0.8em;
+        }
+        
+        .message-sender {
+            font-weight: bold;
+        }
+        
+        .message-time {
+            opacity: 0.7;
+        }
+        
+        .message-content {
+            word-wrap: break-word;
+            line-height: 1.4;
+        }
+        
+        .input-area {
+            padding: 20px;
+            background: white;
+            border-top: 1px solid #e0e0e0;
+            display: flex;
+            gap: 10px;
+        }
+        
+        .message-input {
+            flex: 1;
+            padding: 12px 15px;
+            border: 2px solid #bdc3c7;
+            border-radius: 25px;
+            outline: none;
+            font-size: 1em;
+            transition: border-color 0.3s;
+        }
+        
+        .message-input:focus {
+            border-color: #3498db;
+        }
+        
+        .send-btn {
+            background: #27ae60;
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 1em;
+            transition: background 0.3s;
+        }
+        
+        .send-btn:hover {
+            background: #219a52;
+        }
+        
+        .send-btn:disabled {
+            background: #95a5a6;
+            cursor: not-allowed;
+        }
+        
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #e74c3c;
+            color: white;
+            padding: 15px 20px;
+            border-radius: 8px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            animation: slideIn 0.3s ease-out;
+            z-index: 1000;
+        }
+        
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        
+        .no-channel-selected {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: #7f8c8d;
+            font-size: 1.2em;
+        }
+        
+        .back-link {
+            margin-top: 20px;
+            text-align: center;
+        }
+        
+        .back-btn {
+            display: inline-block;
+            padding: 10px 20px;
+            background: #95a5a6;
+            color: white;
+            text-decoration: none;
+            border-radius: 5px;
+            transition: background 0.3s;
+        }
+        
+        .back-btn:hover {
+            background: #7f8c8d;
+        }
+        
+        .typing-indicator {
+            padding: 10px 15px;
+            font-style: italic;
+            color: #7f8c8d;
+            font-size: 0.9em;
+        }
+        
+        .notification-dot {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            background: #e74c3c;
+            border-radius: 50%;
+            margin-left: 5px;
+            animation: pulse 1.5s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📱 Channel Chat</h1>
+            <div class="user-info">
+                <span>Welcome, <span class="username" id="currentUser">Loading...</span></span>
+                <a href="/getlist" class="logout-btn">← Back to Peer List</a>
+                <a href="/logout" class="logout-btn">Logout</a>
+            </div>
+        </div>
+        
+        <div class="main-content">
+            <!-- Channels Sidebar -->
+            <div class="channels-sidebar">
+                <div class="channels-list">
+                    <h3>My Channels</h3>
+                    <div id="channelsContainer">
+                        <div class="no-channel-selected">Loading channels...</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Chat Area -->
+            <div class="chat-area">
+                <div class="chat-header">
+                    <div class="current-channel" id="currentChannel">
+                        Select a channel to start chatting
+                    </div>
+                    <div class="members-count" id="membersCount"></div>
+                </div>
+                
+                <div class="messages-container" id="messagesContainer">
+                    <div class="no-channel-selected">
+                        Please select a channel from the sidebar to view messages
+                    </div>
+                </div>
+                
+                <div class="input-area" id="inputArea" style="display: none;">
+                    <input type="text" 
+                           class="message-input" 
+                           id="messageInput" 
+                           placeholder="Type your message here..." 
+                           maxlength="500">
+                    <button class="send-btn" id="sendBtn" onclick="sendMessage()">Send</button>
+                </div>
+            </div>
+        </div>
+        
+        <div class="back-link">
+            <a href="/" class="back-btn">Back to Home</a>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let currentUser = '';
+        let currentChannel = null;
+        let channels = [];
+        let lastMessageId = 0;
+        let messagePollInterval = null;
+        let notificationTimeout = null;
+
+        // Base URL
+        const BASE_URL = window.location.origin;
+
+        // Utility functions
+        function getCookie(name) {
+            const value = `; ${document.cookie}`;
+            const parts = value.split(`; ${name}=`);
+            if (parts.length === 2) return parts.pop().split(';').shift();
+            return null;
+        }
+
+        function escapeHtml(unsafe) {
+            return unsafe
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        function formatTime(timestamp) {
+            const date = new Date(timestamp);
+            return date.toLocaleTimeString('en-US', { 
+                hour: '2-digit', 
+                minute: '2-digit',
+                hour12: false 
+            });
+        }
+
+        // API functions
+        async function makeApiRequest(url, method, data) {
+            try {
+                const response = await fetch(BASE_URL + url, {
+                    method: method,
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: data ? JSON.stringify(data) : null
+                });
+                
+                if (response.status === 401) {
+                    window.location.href = '/login';
+                    return { status: 'error', message: 'Please login again' };
+                }
+                
+                return await response.json();
+            } catch (error) {
+                console.error('API request failed:', error);
+                return { status: 'error', message: 'Network error: ' + error.message };
+            }
+        }
+
+        // Channel functions
+        async function loadUserChannels() {
+            const result = await makeApiRequest('/channels/user-channels', 'POST', {});
+            
+            if (result.channels) {
+                channels = result.channels;
+                displayChannels();
+            } else {
+                showError('Failed to load channels: ' + (result.message || 'Unknown error'));
+            }
+        }
+
+        function displayChannels() {
+            const container = document.getElementById('channelsContainer');
+            
+            if (channels.length === 0) {
+                container.innerHTML = '<div class="no-channel-selected">You have not joined any channels yet.</div>';
+                return;
+            }
+            
+            container.innerHTML = channels.map(channel => `
+                <div class="channel-item ${currentChannel?.id === channel.id ? 'active' : ''}" 
+                     onclick="selectChannel('${channel.id}')">
+                    <div class="channel-name"># ${channel.name}</div>
+                    <div class="channel-meta">
+                        ${channel.access} • ${channel.members_count} members
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function selectChannel(channelId) {
+            const channel = channels.find(c => c.id === channelId);
+            if (!channel) return;
+
+            currentChannel = channel;
+            lastMessageId = 0;
+            
+            // Update UI
+            document.getElementById('currentChannel').textContent = `# ${channel.name}`;
+            document.getElementById('membersCount').textContent = `${channel.members_count} members`;
+            document.getElementById('inputArea').style.display = 'flex';
+            
+            // Highlight selected channel
+            document.querySelectorAll('.channel-item').forEach(item => {
+                item.classList.remove('active');
+            });
+            event.target.closest('.channel-item').classList.add('active');
+            
+            // Load messages
+            await loadChannelMessages();
+            
+            // Start polling for new messages
+            startMessagePolling();
+        }
+
+        // Message functions
+        async function loadChannelMessages() {
+            if (!currentChannel) return;
+            
+            const result = await makeApiRequest('/api/channels/messages', 'POST', {
+                channel_id: currentChannel.id
+            });
+            
+            if (result.status === 'success') {
+                displayMessages(result.messages);
+                if (result.messages.length > 0) {
+                    lastMessageId = result.messages[result.messages.length - 1].id;
+                }
+                scrollToBottom();
+            } else {
+                showError('Failed to load messages: ' + result.message);
+            }
+        }
+
+        function displayMessages(messages) {
+            const container = document.getElementById('messagesContainer');
+            
+            if (messages.length === 0) {
+                container.innerHTML = '<div class="no-channel-selected">No messages yet. Start the conversation!</div>';
+                return;
+            }
+            
+            container.innerHTML = messages.map(msg => `
+                <div class="message ${msg.username === currentUser ? 'own' : 'other'}">
+                    <div class="message-header">
+                        <span class="message-sender">${escapeHtml(msg.username)}</span>
+                        <span class="message-time">${formatTime(msg.timestamp)}</span>
+                    </div>
+                    <div class="message-content">${escapeHtml(msg.message)}</div>
+                </div>
+            `).join('');
+        }
+
+        async function sendMessage() {
+            if (!currentChannel) return;
+            
+            const messageInput = document.getElementById('messageInput');
+            const message = messageInput.value.trim();
+            
+            if (!message) return;
+            
+            // Disable input while sending
+            messageInput.disabled = true;
+            document.getElementById('sendBtn').disabled = true;
+            
+            const result = await makeApiRequest('/api/channels/send-message', 'POST', {
+                channel_id: currentChannel.id,
+                message: message
+            });
+            
+            // Re-enable input
+            messageInput.disabled = false;
+            document.getElementById('sendBtn').disabled = false;
+            
+            if (result.status === 'success') {
+                messageInput.value = '';
+                await loadChannelMessages(); // Reload messages to show the new one
+            } else {
+                showError('Failed to send message: ' + result.message);
+            }
+        }
+
+        // Message polling for real-time updates
+        function startMessagePolling() {
+            if (messagePollInterval) {
+                clearInterval(messagePollInterval);
+            }
+            
+            messagePollInterval = setInterval(async () => {
+                if (!currentChannel) return;
+                
+                const result = await makeApiRequest('/api/channels/check-new-messages', 'POST', {
+                    channel_id: currentChannel.id,
+                    last_message_id: lastMessageId
+                });
+                
+                if (result.status === 'success' && result.has_new) {
+                    // Add new messages to the display
+                    result.new_messages.forEach(msg => {
+                        if (msg.id > lastMessageId) {
+                            addMessageToDisplay(msg);
+                            lastMessageId = msg.id;
+                        }
+                    });
+                    
+                    // Show notification if not focused on this channel
+                    if (!document.hasFocus()) {
+                        showNotification(`New message in #${currentChannel.name}`);
+                    }
+                }
+            }, 2000); // Check every 2 seconds
+        }
+
+        function addMessageToDisplay(message) {
+            const container = document.getElementById('messagesContainer');
+            const noMessagesDiv = container.querySelector('.no-channel-selected');
+            
+            if (noMessagesDiv) {
+                container.innerHTML = '';
+            }
+            
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${message.username === currentUser ? 'own' : 'other'}`;
+            messageDiv.innerHTML = `
+                <div class="message-header">
+                    <span class="message-sender">${escapeHtml(message.username)}</span>
+                    <span class="message-time">${formatTime(message.timestamp)}</span>
+                </div>
+                <div class="message-content">${escapeHtml(message.message)}</div>
+            `;
+            
+            container.appendChild(messageDiv);
+            scrollToBottom();
+        }
+
+        function scrollToBottom() {
+            const container = document.getElementById('messagesContainer');
+            container.scrollTop = container.scrollHeight;
+        }
+
+        // Notification system
+        function showNotification(message) {
+            // Remove existing notification
+            const existingNotification = document.querySelector('.notification');
+            if (existingNotification) {
+                existingNotification.remove();
+            }
+            
+            // Create new notification
+            const notification = document.createElement('div');
+            notification.className = 'notification';
+            notification.textContent = message;
+            
+            document.body.appendChild(notification);
+            
+            // Auto-remove after 3 seconds
+            setTimeout(() => {
+                notification.remove();
+            }, 3000);
+        }
+
+        function showError(message) {
+            showNotification('❌ ' + message);
+        }
+
+        // Event listeners
+        function setupEventListeners() {
+            // Send message on Enter key
+            document.getElementById('messageInput').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    sendMessage();
+                }
+            });
+            
+            // Enable/disable send button based on input
+            document.getElementById('messageInput').addEventListener('input', (e) => {
+                document.getElementById('sendBtn').disabled = !e.target.value.trim();
+            });
+        }
+
+        // Initialize
+        async function initialize() {
+            currentUser = getCookie('username');
+            if (!currentUser) {
+                window.location.href = '/login';
+                return;
+            }
+            
+            document.getElementById('currentUser').textContent = currentUser;
+            
+            await loadUserChannels();
+            setupEventListeners();
+            
+            // Set up beforeunload to clean up intervals
+            window.addEventListener('beforeunload', () => {
+                if (messagePollInterval) {
+                    clearInterval(messagePollInterval);
+                }
+            });
+        }
+
+        // Start the application
+        initialize();
+    </script>
+</body>
+</html>

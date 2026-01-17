@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Submit Peer Info - Chat Tracker</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; }
+        .container { max-width: 400px; margin: 0 auto; }
+        input, button { width: 100%; padding: 10px; margin: 5px 0; }
+        button { background: #ffc107; color: black; border: none; cursor: pointer; }
+        button:hover { background: #e0a800; }
+        .back-link { margin-top: 20px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Submit Peer Information</h1>
+        <form action="/submit-info" method="post">
+            <input type="text" name="ip" placeholder="IP Address" required>
+            <input type="number" name="port" placeholder="Port" required>
+            <button type="submit">Submit Information</button>
+        </form>
+        
+        <div class="back-link">
+            <a href="/">Back to Home</a> | 
+            <a href="/getlist">View Peer List</a>
+        </div>
+    </div>
+</body>
+</html>

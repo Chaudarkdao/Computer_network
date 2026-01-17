@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Peer List & Channels - Chat Tracker</title>
+    <meta charset="utf-8" />
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; }
+        .container { max-width: 1000px; margin: 0 auto; }
+        input, button, select { padding: 10px; margin: 5px; box-sizing: border-box; }
+        button { background: #17a2b8; color: white; border: none; cursor: pointer; }
+        button:hover { background: #138496; }
+        .back-link { margin-top: 20px; }
+        table { width: 100%; border-collapse: collapse; margin: 10px 0; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background-color: #f2f2f2; }
+        .section { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
+        .success { color: green; }
+        .error { color: red; }
+        .user-info { background: #e9ecef; padding: 10px; border-radius: 5px; margin-bottom: 20px; }
+        .search-box { background: #f8f9fa; padding: 15px; border-radius: 5px; margin-bottom: 15px; }
+        .online { color: green; font-weight: bold; }
+        .offline { color: red; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="user-info">
+            <strong>Logged in as:</strong> <span id="currentUser">Loading...</span> | 
+            <a href="/logout">Logout</a>
+        </div>
+
+        <h1>Peer List & Channel Management</h1>
+
+        <!-- Section 1: Search Peers (HTML Form) -->
+        <div class="section">
+             <h2>Active Peers (Search)</h2>
+            <form action="/getlist" method="POST">
+                <input type="text" name="search_username" placeholder="Search by username...">
+                <button type="submit">Search Peers</button>
+            </form>
+            <!-- Nơi hiển thị kết quả (nếu server trả về HTML) -->
+            <div id="peerListContainer">
+                <p><i>Peer list will be loaded here after search.</i></p>
+            </div>
+        </div>
+ 
+        <!-- Section 2: Search Channels of a Peer (JavaScript) -->
+        <div class="section">
+            <h2>Find Channels of a Peer (JS)</h2>
+            <div class="search-box">
+                <input type="text" id="peerUsername" placeholder="Enter peer username">
+                <button type="button" onclick="findPeerChannels()">Find Peer's Channels</button>
+            </div>
+            <div id="peerChannelsResults"></div>
+        </div>
+
+        <!-- Section 3: Channel Management (JavaScript) -->
+        <div class="section">
+            <h2>Channel Management (JS)</h2>
+            
+            <h3>Create New Channel</h3>
+            <form onsubmit="createChannel(event)">
+                <input type="text" id="channelName" placeholder="Channel name" required>
+                <input type="text" id="channelDesc" placeholder="Description">
+                <select id="channelAccess">
+                    <option value="public">Public</option>
+                    <option value="private">Private</option>
+                </select>
+                <button type="submit">Create Channel</button>
+            </form>
+
+            <h3>Join/Leave Channel</h3>
+            <form onsubmit="joinChannel(event)">
+                <input type="text" id="joinChannelId" placeholder="Channel ID to join" required>
+                <button type="submit">Join</button>
+            </form>
+            <form onsubmit="leaveChannel(event)">
+                <input type="text" id="leaveChannelId" placeholder="Channel ID to leave" required>
+                <button type="submit" style="background:#dc3545;">Leave</button>
+            </form>
+
+            <h3>Channel Lists</h3>
+            <button type="button" onclick="getAllChannels()">Get All Channels</button>
+            <button type="button" onclick="getMyChannels()">Get My Channels</button>
+            
+            <div id="channelResults"></div>
+        </div>
+        <!-- Thêm vào cuối file getlist.html, trước thẻ </div> đóng container -->
+        <div class="section">
+            <h2>Channel Chat</h2>
+            <p>Join the conversation in your channels with real-time messaging!</p>
+            <a href="/channel-chat" style="display: inline-block; padding: 12px 20px; background: #28a745; color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">
+                🚀 Open Channel Chat
+            </a>
+        </div>
+        <div class="back-link">
+            <a href="/">Back to Home</a> | 
+            <a href="/submit-info">Submit Peer Info</a>
+        </div>
+        
+    </div>
+
+    <script>
+        // Lấy URL gốc của server (port 9000)
+        const BASE_URL = window.location.origin;
+
+        // Function to get cookie value by name
+        function getCookie(name) {
+            const value = `; ${document.cookie}`;
+            const parts = value.split(`; ${name}=`);
+            if (parts.length === 2) return parts.pop().split(';').shift();
+            return null;
+        }
+
+        // Get current username from cookie
+        function getCurrentUsername() {
+            return getCookie('username');
+        }
+
+        // Check if user is logged in
+        function checkLogin() {
+            const username = getCurrentUsername();
+            if (!username) {
+                window.location.href = '/login'; // Chuyển hướng nếu chưa login
+                return false;
+            }
+            document.getElementById('currentUser').textContent = username;
+            return true;
+        }
+
+        // --- Channel functions (JavaScript) ---
+        async function makeChannelRequest(url, method, data) {
+            if (!checkLogin()) return { status: 'error', message: 'Not logged in' };
+            
+            try {
+                const response = await fetch(BASE_URL + url, {
+                    method: method,
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    // Chỉ gửi body nếu data tồn tại
+                    body: data ? JSON.stringify(data) : null
+                });
+                
+                if (response.status === 401) {
+                    window.location.href = '/login';
+                    return { status: 'error', message: 'Please login again' };
+                }
+                
+                return await response.json();
+            } catch (error) {
+                return { status: 'error', message: 'Network error: ' + error.message };
+            }
+        }
+
+        function createChannel(event) {
+            event.preventDefault();
+            const name = document.getElementById('channelName').value;
+            const description = document.getElementById('channelDesc').value;
+            const access = document.getElementById('channelAccess').value;
+
+            makeChannelRequest('/channels/create', 'POST', { 
+                name, 
+                access, 
+                description 
+            })
+            .then(result => {
+                showChannelResult(result.message || result.status, result.status === 'error');
+                if (result.status === 'success') {
+                    document.getElementById('channelName').value = '';
+                    document.getElementById('channelDesc').value = '';
+                    getAllChannels(); // Refresh channel list
+                }
+            });
+        }
+
+        function joinChannel(event) {
+            event.preventDefault();
+            const channel_id = document.getElementById('joinChannelId').value;
+
+            makeChannelRequest('/join-channel', 'POST', { channel_id })
+            .then(result => {
+                showChannelResult(result.message || result.status, result.status === 'error');
+                if (result.status === 'success') {
+                    document.getElementById('joinChannelId').value = '';
+                    getMyChannels(); // Refresh my channel list
+                }
+            });
+        }
+
+        function leaveChannel(event) {
+            event.preventDefault();
+            const channel_id = document.getElementById('leaveChannelId').value;
+
+            makeChannelRequest('/leave-channel', 'POST', { channel_id })
+            .then(result => {
+                showChannelResult(result.message || result.status, result.status === 'error');
+                if (result.status === 'success') {
+                    document.getElementById('leaveChannelId').value = '';
+                    getMyChannels(); // Refresh my channel list
+                }
+            });
+        }
+
+        function getAllChannels() {
+            if (!checkLogin()) return;
+            
+            // Dùng API JSON /api/get-peers, không phải /channels/list
+            makeChannelRequest('/channels/list', 'GET', null)
+            .then(result => {
+                if (result.channels) {
+                    displayChannels(result.channels, 'All Channels');
+                } else {
+                    showChannelResult(result.message || 'Error loading channels', true);
+                }
+            })
+            .catch(error => {
+                showChannelResult('Error: ' + error.message, true);
+            });
+        }
+
+        function getMyChannels() {
+            // API /channels/user-channels dùng POST (như trong track.py)
+            makeChannelRequest('/channels/user-channels', 'POST', {})
+            .then(result => {
+                if (result.channels) {
+                    displayChannels(result.channels, 'My Channels');
+                } else {
+                    showChannelResult(result.message || 'No channels found', true);
+                }
+            });
+        }
+
+        // Find channels for a specific peer
+        function findPeerChannels() {
+            const username = document.getElementById('peerUsername').value.trim();
+            if (!username) {
+                alert('Please enter a username');
+                return;
+            }
+            findChannelsForPeer(username);
+        }
+
+        function findChannelsForPeer(username) {
+            makeChannelRequest('/channels/peer-channels', 'POST', { username })
+            .then(result => {
+                let html = '';
+                if (result.status === 'success') {
+                    const onlineStatus = result.is_online ? 
+                        '<span class="online">● Online</span>' : 
+                        '<span class="offline">● Offline</span>';
+                    
+                    html += `<h3>Channels joined by <strong>${username}</strong> ${onlineStatus} (${result.count} channels)</h3>`;
+                    
+                    if (result.channels && result.channels.length > 0) {
+                        html += '<table><tr><th>Channel ID</th><th>Name</th><th>Access</th><th>Members</th><th>Description</th></tr>';
+                        result.channels.forEach(channel => {
+                            html += `<tr>
+                                <td>${channel.id}</td>
+                                <td>${channel.name}</td>
+                                <td>${channel.access}</td>
+                                <td>${channel.members_count}</td>
+                                <td>${channel.description || ''}</td>
+                            </tr>`;
+                        });
+                        html += '</table>';
+                    } else {
+                        html += `<p>User <strong>${username}</strong> has not joined any channels yet.</p>`;
+                    }
+                } else {
+                    html = `<p class="error">${result.message}</p>`;
+                }
+                document.getElementById('peerChannelsResults').innerHTML = html;
+            });
+        }
+
+        function displayChannels(channels, title) {
+            let html = `<h3>${title} (${channels ? channels.length : 0})</h3>`;
+            if (channels && channels.length > 0) {
+                html += '<table><tr><th>ID</th><th>Name</th><th>Access</th><th>Members</th><th>Description</th></tr>';
+                channels.forEach(channel => {
+                    html += `<tr>
+                        <td>${channel.id}</td>
+                        <td>${channel.name}</td>
+                        <td>${channel.access}</td>
+                        <td>${channel.members_count}</td>
+                        <td>${channel.description || ''}</td>
+                    </tr>`;
+                });
+                html += '</table>';
+            } else {
+                html += '<p>No channels found</p>';
+            }
+            document.getElementById('channelResults').innerHTML = html;
+        }
+
+        function showChannelResult(message, isError) {
+            const element = document.getElementById('channelResults');
+            element.innerHTML = `<p class="${isError ? 'error' : 'success'}">${message}</p>`;
+        }
+
+        // Load data on page load
+        window.onload = function() {
+            if (checkLogin()) {
+                // Tự động load danh sách kênh
+                getAllChannels();
+                getMyChannels();
+            }
+        };
+    </script>
+</body>
+</html>
